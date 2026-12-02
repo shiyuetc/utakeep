@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('notifications', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('actor_id')->nullable()->constrained('users')->cascadeOnDelete();
             $table->string('type', 50);
             $table->foreignId('activity_id')->nullable()->constrained()->cascadeOnDelete();
             $table->timestamp('read_at')->nullable();
