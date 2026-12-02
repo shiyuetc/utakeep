@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -59,7 +60,8 @@ class Timeline extends Component
     {
         $viewer = Auth::user();
 
-        $activitiesById = Activity::with(['user', 'song'])
+        $activitiesById = $this->visibleActivities($viewer)
+            ->with(['user', 'song'])
             ->withExists([
                 'likedBy as is_liked_by_viewer' => fn ($query) => $query->where('users.id', $viewer?->id),
             ])
@@ -95,20 +97,12 @@ class Timeline extends Component
             return;
         }
 
-        $query = Activity::query()->latest('id');
+        $query = $this->visibleActivities(Auth::user())->latest('id');
 
         if ($this->userId) {
             $query->where('user_id', $this->userId);
         } elseif ($this->scope === 'following') {
             $query->whereIn('user_id', Auth::user()->following()->pluck('users.id')->push(Auth::id()));
-        } else {
-            $viewerId = Auth::id();
-
-            $query->whereHas('user', function ($query) use ($viewerId) {
-                $query
-                    ->where('is_private', false)
-                    ->orWhere('id', $viewerId);
-            });
         }
 
         if ($this->cursorId !== null) {
@@ -129,6 +123,13 @@ class Timeline extends Component
         $this->cursorId = $this->activityIds === []
             ? null
             : min($this->activityIds);
+    }
+
+    private function visibleActivities(?User $viewer): Builder
+    {
+        return Activity::query()->whereHas('user', fn (Builder $query) => $query
+            ->where('is_private', false)
+            ->orWhere('id', $viewer?->id));
     }
 
     private function normalizeScope(): void
